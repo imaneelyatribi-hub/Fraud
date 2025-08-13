@@ -1,0 +1,254 @@
+# app.py — Fraud dashboard
+ 
+# Imports
+
+import streamlit as st
+
+import pandas as pd
+
+from pathlib import Path
+ 
+# Configuration & couleurs
+
+st.set_page_config(page_title="Insurance Fraud Detection", layout="wide")
+ 
+# Couleurs KPMG
+
+kpmg_1 = "#00338D"   # bleu
+
+kpmg_2 = "#E6ECFF"   # bleu clair
+
+kpmg_3 = "#F5A300"   # orange
+
+kpmg_4 = "#D0021B"   # rouge
+
+kpmg_5 = "#2E9B5B"   # vert
+ 
+# Style de la page
+
+st.markdown(
+
+    f"""
+<style>
+
+      .metric-card {{
+
+        background:{kpmg_2}; border:1px solid {kpmg_1}22;
+
+        border-radius:16px; padding:16px; height:110px;
+
+      }}
+
+      .case-card {{
+
+        background:#fff; border:1px solid #e6e9f2;
+
+        border-radius:16px; padding:18px; margin-bottom:16px;
+
+      }}
+
+      .case-title {{ color:{kpmg_1}; font-weight:800; font-size:18px; margin:0 0 6px 0; }}
+
+      .case-sub   {{ color:#667; font-size:13px; margin-bottom:10px; }}
+
+      .flag-text  {{ color:{kpmg_4}; font-weight:600; }}
+
+      .risk-badge {{
+
+        display:inline-block; background:{kpmg_4}; color:#fff; padding:6px 12px;
+
+        border-radius:20px; font-weight:800; font-size:12px;
+
+      }}
+
+      .risk-warn {{ background:{kpmg_3}; }}
+
+      .risk-ok   {{ background:{kpmg_5}; }}
+</style>
+
+    """,
+
+    unsafe_allow_html=True
+
+)
+ 
+# En-tête
+
+logo_col, title_col, right_col = st.columns([1, 5, 2])
+
+with logo_col:
+
+    for name in ("kpmg.png", "kpmg.jpg"):
+
+        if Path(name).exists():
+
+            st.image(name, width=110)
+
+            break
+
+with title_col:
+
+    st.markdown(f"<h1 style='color:{kpmg_1};margin:0;'>Insurance Fraud Detection</h1>", unsafe_allow_html=True)
+
+    st.caption("Expert Review System")
+
+with right_col:
+
+    st.write("")
+ 
+# Données — 4 types d’anomalie couverts
+
+cases = [
+
+    # Quick cancellation (2 cas)
+
+    {"Case": "FR-2024-001", "Category": "Auto Claim - Vehicle Collision", "Claimant": "John Miller",
+
+     "Amount": 47500, "Filed": "Jan 15, 2024",
+
+     "Flags": "Multiple recent claims, Inconsistent statements",
+
+     "RiskPct": 94, "Anomaly": "Quick cancellation after underwriting"},
+
+    {"Case": "FR-2024-004", "Category": "Auto Claim - Theft", "Claimant": "Jennifer Wilson",
+
+     "Amount": 65200, "Filed": "Jan 22, 2024",
+
+     "Flags": "No police report, Keys never recovered",
+
+     "RiskPct": 91, "Anomaly": "Quick cancellation after underwriting"},
+ 
+    # Abnormally low premium (1 cas)
+
+    {"Case": "FR-2024-002", "Category": "Property Claim - Fire Damage", "Claimant": "Sarah Thompson",
+
+     "Amount": 125000, "Filed": "Jan 18, 2024",
+
+     "Flags": "Recent policy increase, Suspicious timing",
+
+     "RiskPct": 89, "Anomaly": "Abnormally low premium"},
+ 
+    # Unpaid premium (2 cas)
+
+    {"Case": "FR-2024-003", "Category": "Health Claim - Medical Treatment", "Claimant": "Michael Davis",
+
+     "Amount": 23750, "Filed": "Jan 20, 2024",
+
+     "Flags": "Unusual treatment pattern, High bills",
+
+     "RiskPct": 76, "Anomaly": "Unpaid premium"},
+
+    {"Case": "FR-2024-007", "Category": "Health Claim - Disability", "Claimant": "Lisa Anderson",
+
+     "Amount": 156800, "Filed": "Jan 28, 2024",
+
+     "Flags": "Payment failure before claim",
+
+     "RiskPct": 68, "Anomaly": "Unpaid premium"},
+ 
+    # Clean health profile with high commission (1 cas)
+
+    {"Case": "FR-2024-005", "Category": "Life Claim - Policy Payout", "Claimant": "Robert Lee",
+
+     "Amount": 500000, "Filed": "Jan 25, 2024",
+
+     "Flags": "Clean health profile; Unusually high commission payout",
+
+     "RiskPct": 84, "Anomaly": "Clean health profile with high commission"},
+
+]
+ 
+df = pd.DataFrame(cases)
+ 
+# Suivi des clics
+
+if "reviewed" not in st.session_state:
+
+    st.session_state.reviewed = set()
+ 
+progress_ratio = len(st.session_state.reviewed) / len(df)
+
+st.progress(progress_ratio)
+ 
+# Synthèse à l'en-tete
+
+k1, k2, k3, k4 = st.columns(4)
+
+with k1:
+
+    st.markdown(f"<div class='metric-card'><h4>Total Flagged Cases</h4><h2>{len(df)}</h2></div>", unsafe_allow_html=True)
+
+with k2:
+
+    st.markdown(f"<div class='metric-card'><h4>High Risk Cases</h4><h2>{(df['RiskPct']>=85).sum()}</h2></div>", unsafe_allow_html=True)
+
+with k3:
+
+    st.markdown(f"<div class='metric-card'><h4>Pending Review</h4><h2>{len(df)-len(st.session_state.reviewed)}</h2></div>", unsafe_allow_html=True)
+
+with k4:
+
+    st.markdown(f"<div class='metric-card'><h4>Total Amount</h4><h2>${df['Amount'].sum():,.0f}</h2></div>", unsafe_allow_html=True)
+ 
+# Tableau
+
+st.subheader("All Flagged Cases (table)")
+
+st.dataframe(df, use_container_width=True)
+ 
+# Cartes cliquables
+
+st.subheader("Flagged Fraud Cases")
+
+grid_left, grid_right = st.columns(2)
+ 
+def badge_class(p):
+
+    if p >= 85:
+
+        return ""  # rouge
+
+    if p >= 70:
+
+        return "risk-warn"  # orange
+
+    return "risk-ok"        # vert
+ 
+for i, row in df.iterrows():
+
+    host = grid_left if i % 2 == 0 else grid_right
+
+    with host:
+
+        bcls = badge_class(int(row.RiskPct))
+
+        st.markdown(
+
+            f"""
+<div class="case-card">
+<div style="display:flex;justify-content:space-between;align-items:center;">
+<div class="case-title">Case #{row.Case}</div>
+<div class="risk-badge {bcls}">Risk: {int(row.RiskPct)}%</div>
+</div>
+<div class="case-sub">{row.Category}</div>
+<div><b>Claimant:</b> {row.Claimant}</div>
+<div><b>Claim Amount:</b> ${row.Amount:,.0f}</div>
+<div><b>Date Filed:</b> {row.Filed}</div>
+<div><b>Flags:</b> <span class="flag-text">{row.Flags}</span></div>
+</div>
+
+            """,
+
+            unsafe_allow_html=True
+
+        )
+
+        # bouton “View Details”
+
+        if st.button("View Details", key=f"btn_{row.Case}"):
+
+            st.session_state.reviewed.add(row.Case)
+
+            st.rerun()
+
+ 
